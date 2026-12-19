@@ -1,0 +1,20 @@
+Track Printer C - Delton
+
+This is a development/pilot package, NOT a production print-blocking release.
+Read README.md before running anything.
+
+The approval workflow records requests and manager decisions. It does NOT yet
+intercept native Windows print jobs or release approved requests to the printer.
+Existing shared Windows printer queues can bypass this workflow.
+
+No server setup script has been executed. No printer/server was contacted.
+
+Run tests:
+  py -3 -m unittest discover -s tests -v
+
+Run locally (PowerShell):
+  py -3 app.py
+
+Then open http://127.0.0.1:8080
+Enter only the printer password on the login page.
+The printer address is preconfigured; the password stays in memory and is not saved to disk.

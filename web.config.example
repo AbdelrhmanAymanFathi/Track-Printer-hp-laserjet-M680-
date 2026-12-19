@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <system.webServer>
+    <security>
+      <authentication>
+        <anonymousAuthentication enabled="false" />
+        <windowsAuthentication enabled="true" />
+      </authentication>
+    </security>
+    <rewrite>
+      <rules>
+        <rule name="TrackPrinterC reverse proxy" stopProcessing="true">
+          <match url="(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:8080/{R:1}" />
+          <serverVariables>
+            <set name="HTTP_X_AUTHENTICATED_USER" value="{LOGON_USER}" />
+            <set name="HTTP_X_TRACKPRINTER_PROXY_TOKEN" value="REPLACE_WITH_LONG_RANDOM_SECRET" />
+          </serverVariables>
+        </rule>
+      </rules>
+    </rewrite>
+    <httpErrors existingResponse="PassThrough" />
+  </system.webServer>
+</configuration>
