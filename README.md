@@ -54,6 +54,7 @@ If a print from today is missing, first check whether it appears in the printer'
 - A job time shown without a date is assigned to today, or yesterday if that time is still in the future.
 - The app also reads the printer's per-job Color Usage report (`ReportsAndTestsView/Index`). Its `App` column contains the original filename, and its job ID and timestamp are matched to Job Log rows so names replace generic IDs such as `IPP-JOB-0001-01`. The URL can be overridden with `LOG_URL`. The printer's general Usage Page may show totals rather than per-job data and cannot provide per-job filenames.
 - The Job Log Details page may supply an exact file type (for example JPEG); otherwise the app falls back to the filename extension, and shows "غير محدد" rather than guessing when neither is available.
+- The dashboard's **إعدادات الألوان** page reads the HP Restrict Color setting and can apply Enable Color, Disable Color, or custom color access. Applying this global printer setting requires confirmation and is verified against the printer afterward; the existing custom-access rules are preserved.
 
 ## Files and responsibilities
 

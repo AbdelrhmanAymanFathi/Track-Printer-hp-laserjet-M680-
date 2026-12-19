@@ -17,6 +17,25 @@ def page(*rows):
     return ('<table id="JobLogTable"><thead><tr><th class="command"></th><th>Job</th><th>User</th>'
             f'<th>Status</th><th>Date</th></tr></thead><tbody>{body}</tbody></table>')
 
+def color_form_html(selected):
+    modes = ("EnableColor", "DisableColor", "ColorIfAllowed")
+    radios = "".join(
+        f'<input type="radio" name="ColorAccessControlMode" value="{mode}"'
+        f'{" checked" if mode == selected else ""}>'
+        for mode in modes
+    )
+    return f"""<form action="/hp/device/RestrictColor/Save" method="post">
+<input type="hidden" name="CSRFToken" value="test-csrf">
+<input type="hidden" name="DisabledSetting" value="ignored" disabled>
+{radios}
+<input type="checkbox" name="RestrictColorUsingPermissionSets" value="on" checked>
+<input type="checkbox" name="deviceUser" value="copy-Color" checked>
+<input type="checkbox" name="deviceUser" value="print-Color" checked>
+<select name="AppDefaultColorAccess"><option value="GoodNoColor">Remove All Color</option>
+<option value="BestColor" selected>Allow Color</option></select>
+<input type="submit" name="FormButtonView" value="View">
+<input type="submit" name="FormButtonSubmit" value="Apply"></form>"""
+
 NOW = datetime(2026, 12, 19, 13, 0, 0)
 PRINT = dict(ticket="PrintJobTicket", guid="g-1", name="IPP-JOB-0001-01", user="EXAMPLE\\PC-1$",
              status="Success", date="9:44:36 PM")
@@ -70,6 +89,71 @@ class JobLogTests(unittest.TestCase):
             self.assertIsNone(requests[0][1])
         finally:
             app.BASE_URL = old_base
+
+    def test_color_setting_form_preserves_settings_and_changes_only_main_mode(self):
+        form, selected = app.color_setting_form(color_form_html("DisableColor"))
+        self.assertEqual(form["action"], "/hp/device/RestrictColor/Save")
+        self.assertEqual(selected, "DisableColor")
+
+        data = app.color_setting_post_data(form, "EnableColor")
+        self.assertEqual(
+            [value for name, value in data if name == "ColorAccessControlMode"],
+            ["EnableColor"],
+        )
+        self.assertEqual(
+            [value for name, value in data if name == "deviceUser"],
+            ["copy-Color", "print-Color"],
+        )
+        self.assertEqual(dict(data)["AppDefaultColorAccess"], "BestColor")
+        self.assertEqual(dict(data)["CSRFToken"], "test-csrf")
+        self.assertEqual(dict(data)["FormButtonSubmit"], "Apply")
+        self.assertNotIn("FormButtonView", dict(data))
+        self.assertNotIn("DisabledSetting", dict(data))
+        with self.assertRaises(ValueError):
+            app.color_setting_post_data(form, "unrecognized")
+
+    def test_apply_color_setting_posts_to_hp_and_verifies_the_saved_value(self):
+        old_base = app.BASE_URL
+        current = {"value": "DisableColor"}
+        requests = []
+
+        def fake_get(opener, url, data=None):
+            requests.append((url, data))
+            if data:
+                current["value"] = dict(data)["ColorAccessControlMode"]
+            return url, color_form_html(current["value"])
+
+        try:
+            app.BASE_URL = "https://192.168.1.55"
+            with patch("app.new_printer_opener", return_value=object()), patch("app.get", side_effect=fake_get):
+                self.assertEqual(app.apply_color_setting("ColorIfAllowed"), "ColorIfAllowed")
+            self.assertIn("/hp/device/RestrictColor/Index", requests[0][0])
+            self.assertIn("/hp/device/RestrictColor/Save", requests[1][0])
+            self.assertEqual(dict(requests[1][1])["ColorAccessControlMode"], "ColorIfAllowed")
+            self.assertIsNone(requests[2][1])
+        finally:
+            app.BASE_URL = old_base
+
+    def test_apply_color_setting_reports_when_printer_does_not_save_change(self):
+        old_base = app.BASE_URL
+
+        def fake_get(opener, url, data=None):
+            return url, color_form_html("DisableColor")
+
+        try:
+            app.BASE_URL = "https://192.168.1.55"
+            with patch("app.new_printer_opener", return_value=object()), patch("app.get", side_effect=fake_get):
+                with self.assertRaisesRegex(RuntimeError, "لم تؤكد تطبيق الإعداد"):
+                    app.apply_color_setting("EnableColor")
+        finally:
+            app.BASE_URL = old_base
+
+    def test_color_settings_page_shows_current_mode_and_global_warning(self):
+        body = app.color_settings_page("DisableColor")
+        self.assertIn("<title>Delton | إعدادات الألوان</title>", body)
+        self.assertIn('name="mode" value="DisableColor" checked', body)
+        self.assertIn("هذا إعداد عام للطابعة، وسيؤثر على كل المستخدمين", body)
+        self.assertIn("هل تريد تطبيقه؟", body)
 
     def test_details_are_saved_and_shown_with_exact_type_and_sheet_count(self):
         old = app.DB
@@ -423,6 +507,58 @@ class PrinterConnectionTests(unittest.TestCase):
             connect.assert_called_once_with("printer-password")
         finally:
             app.SESSIONS.difference_update(set(app.SESSIONS) - existing_sessions)
+            server.shutdown()
+            server.server_close()
+            app.PORT = old_port
+
+
+class ColorSettingsWebTests(unittest.TestCase):
+    def test_color_settings_routes_require_login_and_apply_selected_value(self):
+        import threading
+        import urllib.parse
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+
+        old_port = app.PORT
+        old_sessions = set(app.SESSIONS)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), app.Web)
+        app.PORT = server.server_port
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        token = "color-settings-test-session"
+        app.SESSIONS.add(token)
+        base = f"http://127.0.0.1:{server.server_port}"
+        try:
+            try:
+                urllib.request.urlopen(f"{base}/color-settings")
+            except urllib.error.HTTPError as response:
+                self.assertEqual(response.code, 401)
+                response.close()
+
+            request = urllib.request.Request(
+                f"{base}/color-settings",
+                headers={"Cookie": f"tp_session={token}"},
+            )
+            with patch("app.read_color_setting", return_value="DisableColor"):
+                page_body = urllib.request.urlopen(request).read().decode()
+            self.assertIn("Main Color Setting", page_body)
+            self.assertIn('value="DisableColor" checked', page_body)
+
+            post = urllib.request.Request(
+                f"{base}/color-settings",
+                data=urllib.parse.urlencode({"mode": "EnableColor"}).encode(),
+                headers={
+                    "Cookie": f"tp_session={token}",
+                    "Origin": base,
+                },
+                method="POST",
+            )
+            with patch("app.apply_color_setting", side_effect=lambda value: value) as apply:
+                result = urllib.request.urlopen(post).read().decode()
+            apply.assert_called_once_with("EnableColor")
+            self.assertIn("تم تطبيق الإعداد وتأكيده من الطابعة", result)
+            self.assertIn('value="EnableColor" checked', result)
+        finally:
+            app.SESSIONS.difference_update(set(app.SESSIONS) - old_sessions)
             server.shutdown()
             server.server_close()
             app.PORT = old_port

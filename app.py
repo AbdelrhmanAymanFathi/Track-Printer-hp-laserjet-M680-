@@ -14,9 +14,15 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, "jobs.db")
 CERT = os.path.join(BASE, "printer.pem")
 DATE = "%m/%d/%Y %I:%M:%S %p"
-VERSION = "v6 · Job Log"
+VERSION = "v7 · Job Log"
 DEFAULT_JOBLOG_PATH = "/hp/device/JobLogReport/Edit?jsAnchor=JobLogReportViewSectionId"
 DEFAULT_PRINTER_URL = "https://192.168.1.55"
+COLOR_SETTINGS_PATH = "/hp/device/RestrictColor/Index"
+COLOR_SETTING_OPTIONS = {
+    "EnableColor": ("تفعيل الألوان", "ستُطبع المهام الملونة بالألوان."),
+    "DisableColor": ("تعطيل الألوان", "ستتحول المهام الملونة إلى أبيض وأسود أو تدرج رمادي."),
+    "ColorIfAllowed": ("حسب صلاحيات المستخدم والتطبيق", "تُطبّق قيود الألوان حسب صلاحيات المستخدم وإعدادات التطبيق."),
+}
 DEFAULT_COLOR_USAGE_PATH = (
     "/hp/device/ReportsAndTestsView/Index?id=37e25f7d-7642-452f-926a-d1cafa8e0772"
     "&StepBackController=RestrictColor&StepBackAction=Edit"
@@ -165,17 +171,33 @@ class Form(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "form":
-            self.form = {"action": a.get("action") or "", "data": {}, "password": None, "selects": {}}
+            self.form = {
+                "action": a.get("action") or "",
+                "data": {},
+                "password": None,
+                "selects": {},
+                "select_disabled": {},
+                "controls": [],
+            }
             self.forms.append(self.form)
         elif self.form is None:
             return
         elif tag == "select":
             self.select = a.get("name")
             self.form["selects"][self.select] = []
+            self.form["select_disabled"][self.select] = "disabled" in a
         elif tag == "option" and self.select:
             self.form["selects"][self.select].append((a.get("value", ""), "selected" in a))
         elif tag in ("input", "button") and a.get("name"):
             kind = (a.get("type") or "text").lower()
+            if tag == "input":
+                self.form["controls"].append({
+                    "name": a["name"],
+                    "type": kind,
+                    "value": "" if kind == "password" else a.get("value") or "",
+                    "checked": "checked" in a,
+                    "disabled": "disabled" in a,
+                })
             if kind == "password":
                 self.form["password"] = a["name"]
             elif kind in ("submit", "button", "image"):
@@ -191,8 +213,97 @@ def login_form(text):
     p = Form(); p.feed(text)
     return next((f for f in p.forms if f["password"]), None)
 
+def color_setting_form(text):
+    parser = Form()
+    parser.feed(text)
+    form = next(
+        (f for f in parser.forms if any(
+            c["name"] == "ColorAccessControlMode" and c["type"] == "radio"
+            for c in f["controls"]
+        )),
+        None,
+    )
+    if not form:
+        raise RuntimeError("ملقتش إعداد Main Color Setting في صفحة الطابعة")
+    options = [
+        c["value"] for c in form["controls"]
+        if c["name"] == "ColorAccessControlMode" and c["type"] == "radio"
+    ]
+    if not options or any(value not in COLOR_SETTING_OPTIONS for value in options):
+        raise RuntimeError("قيم Main Color Setting في الطابعة غير معروفة")
+    selected = [
+        c["value"] for c in form["controls"]
+        if c["name"] == "ColorAccessControlMode" and c["type"] == "radio" and c["checked"]
+    ]
+    if len(selected) != 1:
+        raise RuntimeError("الطابعة لم تحدد قيمة Main Color Setting الحالية")
+    return form, selected[0]
+
+def color_setting_post_data(form, value):
+    if value not in COLOR_SETTING_OPTIONS:
+        raise ValueError("اختيار Main Color Setting غير صالح")
+    data = []
+    for control in form["controls"]:
+        name, kind = control["name"], control["type"]
+        if not name or control["disabled"] or kind in ("submit", "button", "image", "reset", "file"):
+            continue
+        if kind == "radio":
+            if name != "ColorAccessControlMode" and control["checked"]:
+                data.append((name, control["value"]))
+        elif kind == "checkbox":
+            if control["checked"]:
+                data.append((name, control["value"]))
+        else:
+            data.append((name, control["value"]))
+    for name, options in form["selects"].items():
+        if form["select_disabled"].get(name):
+            continue
+        selected = [option for option, is_selected in options if is_selected]
+        if options:
+            data.append((name, (selected or [options[0][0]])[0]))
+    data.extend((
+        ("ColorAccessControlMode", value),
+        ("FormButtonSubmit", "Apply"),
+    ))
+    return data
+
+def load_color_setting_form(opener):
+    url = BASE_URL + COLOR_SETTINGS_PATH
+    page_url, text = get(opener, url)
+    if login_form(text):
+        if not PASSWORD:
+            raise PermissionError("سجّل الدخول إلى الطابعة من صفحة الدخول أولًا")
+        sign_in(opener, page_url, text)
+        page_url, text = get(opener, url)
+    if login_form(text):
+        raise PermissionError("انتهت جلسة الطابعة؛ أعد تسجيل الدخول")
+    form, selected = color_setting_form(text)
+    target = urljoin(page_url, form["action"] or COLOR_SETTINGS_PATH)
+    if urlparse(target).netloc != urlparse(BASE_URL).netloc:
+        raise RuntimeError("نموذج إعداد الألوان يرسل إلى عنوان غير الطابعة")
+    return url, target, form, selected
+
+def read_color_setting():
+    return load_color_setting_form(new_printer_opener())[3]
+
+def apply_color_setting(value):
+    if value not in COLOR_SETTING_OPTIONS:
+        raise ValueError("اختيار Main Color Setting غير صالح")
+    opener = new_printer_opener()
+    url, target, form, _current = load_color_setting_form(opener)
+    _, response = get(opener, target, color_setting_post_data(form, value))
+    if login_form(response):
+        raise PermissionError("انتهت جلسة الطابعة أثناء التطبيق؛ سجّل الدخول وحاول مرة أخرى")
+    _, refreshed = get(opener, url)
+    if login_form(refreshed):
+        raise PermissionError("انتهت جلسة الطابعة أثناء التطبيق؛ سجّل الدخول وحاول مرة أخرى")
+    _, actual = color_setting_form(refreshed)
+    if actual != value:
+        raise RuntimeError("الطابعة لم تؤكد تطبيق الإعداد المطلوب")
+    return actual
+
 def get(opener, url, data=None):
-    body = urlencode(data).encode() if data else None
+    body = urlencode(data, doseq=True).encode() if data else None
     with opener.open(url, body, timeout=30) as res:
         return res.geturl(), res.read().decode("utf-8", "replace")
 
@@ -734,6 +845,7 @@ select.filter{padding:10px 14px;border:1px solid #d3dae7;background:#fff;border-
 .btn{border:1px solid #d3dae7;background:#fff;color:#182139;border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer;transition:.15s}
 .btn:hover{transform:translateY(-1px);border-color:#9ba8c2;box-shadow:0 4px 12px #18213912}.btn.on{background:#314986;border-color:#314986;color:#fff}
 .btn.search{background:#d5ad56;border-color:#c49b43;color:#17233d;font-weight:700}
+.page-nav{display:flex;align-items:center;gap:8px}.page-nav .btn{color:#fff;background:#ffffff18;border-color:#ffffff30}
 .logout{border:0;background:transparent;color:#fff;font:inherit;cursor:pointer;text-decoration:underline}
 .login-wrap{min-height:calc(100vh - 78px);display:grid;place-items:center}
 .login-card{width:min(440px,100%);padding:30px;background:#fff;border:1px solid #e3e8f0;border-radius:18px;box-shadow:0 12px 38px #18213916}
@@ -743,6 +855,18 @@ select.filter{padding:10px 14px;border:1px solid #d3dae7;background:#fff;border-
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .card,.box{background:#fff;border-radius:14px;box-shadow:0 3px 14px #18213910;border:1px solid #edf0f5}
 .card{padding:14px 16px}.card b{display:block;font-size:28px}.card span{color:#727b91;font-size:13px}
+.color-settings{max-width:820px;margin:12px auto;padding:0 20px 20px}
+.settings-intro{color:#69738a;margin:0 16px 16px}
+.setting-options{display:grid;gap:10px;margin:0 16px 16px}
+.setting-option{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #e3e8f0;border-radius:12px;cursor:pointer}
+.setting-option.selected{border-color:#314986;background:#f4f6fc}
+.setting-option input{margin-top:5px;accent-color:#314986}
+.setting-option strong,.setting-option small{display:block}.setting-option small{color:#69738a;margin-top:4px}
+.settings-warning,.current-setting{margin:12px 16px;color:#69738a}
+.notice{margin:12px 16px;padding:11px 14px;border-radius:10px}
+.notice.success{background:#e2f4e9;color:#17693a}.notice.error{background:#fde3e3;color:#a32020}
+.color-settings form{padding:0 16px}.color-settings form .btn{margin-top:4px}
+.back{display:inline-block}
 .box{margin-bottom:16px;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
 th{color:#69738a;font-weight:600;background:#f7f9fc;white-space:nowrap}th,td{padding:11px 16px;text-align:right;border-top:1px solid #edf0f5}
 tr.day-heading th{background:#e8edf7;color:#314986;font-weight:700}
@@ -856,6 +980,37 @@ def login_page(error=""):
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
 <button class="btn on" type="submit">دخول وجلب السجل</button></form></section></main></body></html>"""
 
+def color_settings_page(selected=None, message="", error=""):
+    alert = (
+        f'<div class="notice {"error" if error else "success"}">{esc(error or message)}</div>'
+        if error or message else ""
+    )
+    current = (
+        f'<p class="current-setting">الإعداد الحالي: <strong>{esc(COLOR_SETTING_OPTIONS[selected][0])}</strong></p>'
+        if selected in COLOR_SETTING_OPTIONS else ""
+    )
+    choices = "".join(
+        f'<label class="setting-option{" selected" if selected == value else ""}"><input type="radio" name="mode" value="{value}"'
+        f'{" checked" if selected == value else ""} required>'
+        f'<span><strong>{title}</strong><small>{description}</small></span></label>'
+        for value, (title, description) in COLOR_SETTING_OPTIONS.items()
+    )
+    logout = '<form action="/logout" method="post"><button class="logout" type="submit">تسجيل الخروج</button></form>'
+    return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Delton | إعدادات الألوان</title>
+<link rel="icon" type="image/png" href="/assets/delton-logo.png"><style>{CSS}</style></head><body>
+<header><div class="brand"><img src="/assets/delton-logo.png" alt="Delton"><span>سجل الطباعة</span><small class="ver">{VERSION}</small></div>
+<nav class="page-nav"><a class="btn" href="/">سجل الطباعة</a></nav>{logout}
+<div class="pill"><span class="dot"></span><span>{esc(status)}</span></div></header>
+<main><section class="box color-settings"><h2>Main Color Setting</h2>
+<p class="settings-intro">حدد إذا كانت الألوان متاحة دائمًا، أو معطلة، أو حسب الصلاحيات وإعدادات التطبيق.</p>
+{alert}{current}
+<form action="/color-settings" method="post" onsubmit="return confirm('سيؤثر هذا التغيير على الطباعة لكل مستخدمي الطابعة. هل تريد تطبيقه؟')">
+<div class="setting-options">{choices}</div>
+<p class="settings-warning">هذا إعداد عام للطابعة، وسيؤثر على كل المستخدمين.</p>
+<button class="btn on" type="submit">تطبيق على الطابعة</button></form></section>
+<a class="btn back" href="/">العودة إلى سجل الطباعة</a></main></body></html>"""
+
 def page(q, date_from="", date_to="", selected_file_type=""):
     names = people()
     events = query_events(q, date_from, date_to, selected_file_type)
@@ -887,7 +1042,7 @@ def page(q, date_from="", date_to="", selected_file_type=""):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Delton | سجل الطباعة</title>
 <link rel="icon" type="image/png" href="/assets/delton-logo.png"><style>{CSS}</style></head><body>
 <header><div class="brand"><img src="/assets/delton-logo.png" alt="Delton"><span>سجل الطباعة</span><small class="ver">{VERSION}</small></div>
-{logout}
+<nav class="page-nav"><a class="btn" href="/color-settings">إعدادات الألوان</a></nav>{logout}
 <div class="pill" id="conn"><span class="dot"></span><span id="state">{esc(status)}</span></div></header>
 <main><form class="bar" method="get" action="/">
 <input type="search" name="q" value="{esc(q)}" placeholder="ابحث باسم مستخدم أو جهاز أو ملف">
@@ -959,10 +1114,19 @@ class Web(BaseHTTPRequestHandler):
             return self.wfile.write(data)
         if u.path == "/login":
             return self.send(page("")) if self.authenticated() else self.send(login_page())
-        if u.path not in ("/", "/csv"):
+        if u.path not in ("/", "/csv", "/color-settings"):
             return self.send("not found", "text/plain", 404)
         if not self.authenticated():
             return self.send(login_page(), code=401)
+        if u.path == "/color-settings":
+            try:
+                return self.send(color_settings_page(read_color_setting()))
+            except PermissionError as e:
+                return self.send(color_settings_page(error=str(e)), code=401)
+            except urllib.error.HTTPError as e:
+                return self.send(color_settings_page(error=f"الطابعة رجعت خطأ HTTP {e.code}"), code=502)
+            except (RuntimeError, OSError, urllib.error.URLError) as e:
+                return self.send(color_settings_page(error=f"تعذر قراءة الإعداد من الطابعة: {e}"), code=502)
         if u.path.startswith(("/download/", "/file/")):
             return self.send("not found", "text/plain", 404)
         params = parse_qs(u.query)
@@ -999,7 +1163,7 @@ class Web(BaseHTTPRequestHandler):
         if not self.local(): return
         origin = self.headers.get("Origin")
         u = urlparse(self.path)
-        if u.path not in ("/login", "/connect", "/logout", "/import", "/mark") or origin not in (None, f"http://{self.headers['Host']}"):
+        if u.path not in ("/login", "/connect", "/logout", "/import", "/mark", "/color-settings") or origin not in (None, f"http://{self.headers['Host']}"):
             return self.send("forbidden", "text/plain", 403)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8", "replace")
         if u.path in ("/login", "/connect"):
@@ -1037,6 +1201,20 @@ class Web(BaseHTTPRequestHandler):
                 return self.send("bad label", "text/plain", 400)
             mark(job_id, label)
             return self.send("ok", "text/plain")
+        if u.path == "/color-settings":
+            d = parse_qs(body)
+            value = d.get("mode", [""])[0]
+            if value not in COLOR_SETTING_OPTIONS:
+                return self.send("اختيار Main Color Setting غير صالح", "text/plain", 400)
+            try:
+                applied = apply_color_setting(value)
+                return self.send(color_settings_page(applied, message="تم تطبيق الإعداد وتأكيده من الطابعة"))
+            except PermissionError as e:
+                return self.send(color_settings_page(error=str(e)), code=401)
+            except urllib.error.HTTPError as e:
+                return self.send(color_settings_page(error=f"الطابعة رجعت خطأ HTTP {e.code}"), code=502)
+            except (RuntimeError, OSError, urllib.error.URLError) as e:
+                return self.send(color_settings_page(error=f"تعذر تطبيق الإعداد على الطابعة: {e}"), code=502)
         events, rows = parse_joblog(body), parse(body)
         self.send(f"Job Log: اتقرا {len(events)} عملية ({save_joblog(events)} جديدة) · "
                   f"Color Usage: اتقرا {len(rows)} مهمة ({save(rows)} جديدة)", "text/plain")
