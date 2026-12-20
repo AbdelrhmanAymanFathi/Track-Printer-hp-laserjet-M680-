@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Printer job log tracker (HP M680). Standard library only."""
-import csv, hashlib, html, http.cookiejar, io, os, re, secrets, sqlite3, ssl, threading, time, urllib.error, urllib.request
+import csv, hashlib, html, http.cookiejar, ipaddress, io, os, re, secrets, sqlite3, ssl, threading, time, urllib.error, urllib.request
 from collections import Counter
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
@@ -50,6 +50,16 @@ def normalize_printer_url(value):
     if is_joblog_url(value):
         return value
     return origin + DEFAULT_JOBLOG_PATH
+
+def normalize_printer_ip(value):
+    try:
+        address = ipaddress.ip_address(str(value).strip())
+    except ValueError as e:
+        raise ValueError("اكتب عنوان IP صحيح للطابعة") from e
+    if getattr(address, "scope_id", None):
+        raise ValueError("اكتب عنوان IP للطابعة بدون نطاق IPv6")
+    host = f"[{address.compressed}]" if address.version == 6 else address.compressed
+    return f"https://{host}"
 
 _configured_joblog = os.environ.get("JOBLOG_URL", "").strip()
 _configured_log = os.environ.get("LOG_URL", "").strip()
@@ -682,10 +692,14 @@ def start_polling():
             POLL_THREAD = threading.Thread(target=poll, daemon=True)
             POLL_THREAD.start()
 
-def connect_printer(password):
-    global PASSWORD, status
+def connect_printer(printer_ip, password):
+    global PASSWORD, status, JOBLOG_URL, BASE_URL, LOG_URL, JOBLOG_ALT
     if not password:
         raise ValueError("اكتب كلمة مرور الطابعة")
+    BASE_URL = normalize_printer_ip(printer_ip)
+    JOBLOG_URL = BASE_URL + DEFAULT_JOBLOG_PATH
+    LOG_URL = BASE_URL + DEFAULT_COLOR_USAGE_PATH
+    JOBLOG_ALT = BASE_URL + "/hp/device/JobLogReport/Index"
     LOGGED["ok"] = False
     try:
         _opener, events, _text = authenticate_printer(password)
@@ -1046,8 +1060,14 @@ def query_url(path, q, date_from, date_to, selected_file_type=""):
         params["type"] = selected_file_type
     return path + ("?" + urlencode(params) if params else "")
 
-def login_page(error=""):
+def login_page(error="", printer_ip=None):
     alert = f'<div class="login-error">{esc(error)}</div>' if error else ""
+    if printer_ip is None:
+        printer_ip = urlparse(BASE_URL).hostname or ""
+        try:
+            normalize_printer_ip(printer_ip)
+        except ValueError:
+            printer_ip = ""
     return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>تسجيل الدخول | Delton</title>
 <link rel="icon" type="image/png" href="/assets/delton-logo.png">
@@ -1055,8 +1075,11 @@ def login_page(error=""):
 <style>{CSS}.login-brand{{display:flex;justify-content:center;margin:0 auto 22px}}.login-brand img{{width:180px;height:60px;object-fit:contain}}</style></head>
 <body class="is-loading">{PAGE_LOADER}<header><div class="brand"><img src="/assets/delton-logo.png" alt="Delton"><span>سجل الطباعة</span></div></header>
 <main class="login-wrap"><section class="login-card"><div class="login-brand"><img src="/assets/delton-logo.png" alt="Delton"></div>
-<h1>تسجيل الدخول للطابعة</h1><p>أدخل كلمة مرور Administrator للطابعة لفتح سجل الطباعة.</p>{alert}
-<form action="/login" method="post" data-loading-text="جارٍ تسجيل الدخول وجلب السجل..."><label for="password">كلمة مرور الطابعة</label>
+<h1>تسجيل الدخول للطابعة</h1><p>أدخل عنوان IP للطابعة وكلمة مرور Administrator لبدء جلب سجل الطباعة.</p>{alert}
+<form action="/login" method="post" data-loading-text="جارٍ الاتصال بالطابعة وجلب السجل...">
+<label for="printer-ip">عنوان IP الطابعة</label>
+<input id="printer-ip" name="printer_ip" type="text" inputmode="decimal" autocomplete="off" placeholder="مثال: 192.168.1.55" value="{esc(printer_ip)}" required>
+<label for="password">كلمة مرور الطابعة</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
 <button class="btn on" type="submit">دخول وجلب السجل</button></form></section></main><script>{PAGE_LOADING_JS}</script></body></html>"""
 
@@ -1251,16 +1274,19 @@ class Web(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8", "replace")
         if u.path in ("/login", "/connect"):
             d = parse_qs(body, keep_blank_values=True)
+            printer_ip = d.get("printer_ip", [""])[0].strip()
             try:
-                connect_printer(d.get("password", [""])[0])
+                connect_printer(printer_ip, d.get("password", [""])[0])
+            except ValueError as e:
+                return self.send(login_page(str(e), printer_ip), code=400)
             except PermissionError as e:
-                return self.send(login_page(str(e)), code=401)
+                return self.send(login_page(str(e), printer_ip), code=401)
             except urllib.error.HTTPError as e:
                 if e.code in (401, 403):
-                    return self.send(login_page("الطابعة رفضت تسجيل الدخول؛ تحقق من كلمة المرور"), code=401)
-                return self.send(login_page(f"الطابعة أرجعت خطأ HTTP {e.code}"), code=502)
-            except (ValueError, RuntimeError, OSError, urllib.error.URLError) as e:
-                return self.send(login_page(f"تعذر الاتصال بالطابعة: {e}"), code=502)
+                    return self.send(login_page("الطابعة رفضت تسجيل الدخول؛ تحقق من IP وكلمة المرور", printer_ip), code=401)
+                return self.send(login_page(f"الطابعة أرجعت خطأ HTTP {e.code}", printer_ip), code=502)
+            except (RuntimeError, OSError, urllib.error.URLError) as e:
+                return self.send(login_page(f"تعذر الاتصال بالطابعة: {e}", printer_ip), code=502)
             token = secrets.token_urlsafe(32)
             SESSIONS.add(token)
             return self.send(

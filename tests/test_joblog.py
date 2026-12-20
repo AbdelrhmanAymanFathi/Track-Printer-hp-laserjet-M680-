@@ -366,11 +366,42 @@ class PrinterConnectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.normalize_printer_url("ftp://192.168.1.55")
 
-    def test_login_page_only_asks_for_password(self):
+    def test_login_accepts_only_ip_addresses_for_printer_hosts(self):
+        self.assertEqual(app.normalize_printer_ip("192.168.1.55"), "https://192.168.1.55")
+        self.assertEqual(app.normalize_printer_ip("2001:db8::1"), "https://[2001:db8::1]")
+        with self.assertRaises(ValueError):
+            app.normalize_printer_ip("printer.local")
+        with self.assertRaises(ValueError):
+            app.normalize_printer_ip("https://192.168.1.55")
+
+    def test_login_page_requests_printer_ip_and_password(self):
         body = app.login_page()
+        self.assertIn('name="printer_ip"', body)
         self.assertIn('name="password"', body)
+        self.assertIn('value="192.168.1.55"', body)
         self.assertNotIn('name="printer_url"', body)
         self.assertNotIn('name="color_url"', body)
+
+    def test_connect_printer_builds_joblog_and_color_urls_from_ip(self):
+        old = (
+            app.BASE_URL, app.JOBLOG_URL, app.LOG_URL, app.JOBLOG_ALT, app.PASSWORD,
+            app.status, app.LOGGED["ok"], app.POLL_WAKE.is_set(),
+        )
+        try:
+            with patch("app.authenticate_printer", return_value=(object(), [], "")) as authenticate, \
+                    patch("app.save_joblog", return_value=0), patch("app.start_polling"):
+                app.connect_printer("10.0.0.55", "example-password")
+            authenticate.assert_called_once_with("example-password")
+            self.assertEqual(app.BASE_URL, "https://10.0.0.55")
+            self.assertEqual(app.JOBLOG_URL, "https://10.0.0.55" + app.DEFAULT_JOBLOG_PATH)
+            self.assertEqual(app.LOG_URL, "https://10.0.0.55" + app.DEFAULT_COLOR_USAGE_PATH)
+            self.assertEqual(app.JOBLOG_ALT, "https://10.0.0.55/hp/device/JobLogReport/Index")
+        finally:
+            (
+                app.BASE_URL, app.JOBLOG_URL, app.LOG_URL, app.JOBLOG_ALT, app.PASSWORD,
+                app.status, app.LOGGED["ok"], wake_was_set,
+            ) = old
+            app.POLL_WAKE.set() if wake_was_set else app.POLL_WAKE.clear()
 
     def test_printer_login_submits_password_then_reads_joblog(self):
         old = (app.PASSWORD, app.BASE_URL, app.JOBLOG_URL, app.LOGGED["ok"])
@@ -432,7 +463,7 @@ class PrinterConnectionTests(unittest.TestCase):
             threading.Thread(target=server.serve_forever, daemon=True).start()
             secret = "password&with=symbols"
             target = f"http://127.0.0.1:{app.PORT}/login"
-            data = urllib.parse.urlencode({"password": secret}).encode()
+            data = urllib.parse.urlencode({"printer_ip": "192.168.1.55", "password": secret}).encode()
             request = urllib.request.Request(
                 target, data=data, headers={"Origin": f"http://127.0.0.1:{app.PORT}"}, method="POST"
             )
@@ -457,7 +488,7 @@ class PrinterConnectionTests(unittest.TestCase):
                         cookie = redirect.headers["Set-Cookie"]
                         redirect.close()
                 self.assertNotIn(secret, body)
-                connect.assert_called_once_with(secret)
+                connect.assert_called_once_with("192.168.1.55", secret)
                 token = cookie.split("tp_session=", 1)[1].split(";", 1)[0]
                 self.assertIn(token, app.SESSIONS)
                 home = urllib.request.Request(
@@ -490,6 +521,7 @@ class PrinterConnectionTests(unittest.TestCase):
         request = urllib.request.Request(
             f"http://127.0.0.1:{app.PORT}/connect",
             data=urllib.parse.urlencode({
+                "printer_ip": "192.168.1.55",
                 "printer_url": "https://attacker.example/",
                 "color_url": "https://attacker.example/data",
                 "password": "printer-password",
@@ -504,7 +536,7 @@ class PrinterConnectionTests(unittest.TestCase):
                 except urllib.error.HTTPError as response:
                     self.assertEqual(response.code, 303)
                     response.close()
-            connect.assert_called_once_with("printer-password")
+            connect.assert_called_once_with("192.168.1.55", "printer-password")
         finally:
             app.SESSIONS.difference_update(set(app.SESSIONS) - existing_sessions)
             server.shutdown()

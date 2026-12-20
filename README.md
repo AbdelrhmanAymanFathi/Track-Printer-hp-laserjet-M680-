@@ -32,7 +32,7 @@ The result should show `TcpTestSucceeded : True`. Replace `<PRINTER-IP>` with th
 ## What is implemented
 
 1. **Print sharing:** `setup_windows_server.ps1` installs the Windows Print Server role, creates a TCP/IP queue to the printer on RAW port 9100, shares it as `Delton-M680`, disables retained spool jobs, and enables applicable Windows printer-sharing firewall rules.
-2. **Dashboard:** `app.py` provides an Arabic dashboard behind a printer-password login, with search, file-type/date filters, manual work/personal labels, daily groups, and CSV export. The printer address and Job Log URL are configured internally; the password stays in process memory and is not written to disk.
+2. **Dashboard:** `app.py` provides an Arabic dashboard with search, file-type/date filters, manual work/personal labels, daily groups, and CSV export. The login page asks for the printer IP and password; Job Log and Color Usage URLs are built from that IP. The password stays in process memory and is not written to disk.
 3. **Branding:** `assets/delton-logo.png` is served locally and copied to the Windows installation by the setup script.
 4. **Background monitoring:** the dashboard polls while `app.py` is running. Keep the process running for continuous collection; `setup_windows_server.ps1` does not register the Job Log app as a Windows startup task.
 5. **Windows launch:** `start_windows_server.ps1` starts the dashboard and displays the local dashboard URL.
@@ -43,11 +43,11 @@ The dashboard records the fields available in the HP Job Log, including the user
 
 Jobs are grouped by print date. Use the **من** and **إلى** fields to filter an inclusive date range; search, category tabs, and CSV export keep the selected range.
 
-If a print from today is missing, first check whether it appears in the printer's own **Job Log**. The dashboard can only show entries returned by that page. Check the status at the top after signing in. The password is not saved; log in again after restarting the app.
+If a print from today is missing, first check whether it appears in the printer's own **Job Log**. The dashboard can only show entries returned by that page. Check the status at the top after signing in. The IP and password are not saved; enter them again after restarting the app.
 
 ## Printer Job Log (Information > Job Log)
 
-`app.py` reads the HP embedded web server page `/hp/device/JobLogReport/Edit?jsAnchor=JobLogReportViewSectionId` by default. The URL is configured internally and is not requested on the login page. Every job has a stable id from the printer, so polling is idempotent. The printer keeps only about 30 recent jobs, so the dashboard must stay running.
+`app.py` builds the HP Job Log URL `/hp/device/JobLogReport/Edit?jsAnchor=JobLogReportViewSectionId` from the printer IP entered on the login page. The Job Log path itself is fixed internally. Every job has a stable id from the printer, so polling is idempotent. The printer keeps only about 30 recent jobs, so the dashboard must stay running.
 
 - The log records the **account the job arrived under**. For Windows IPP jobs this is the computer account (for example, `DOMAIN\COMPUTER$`), for walk-up jobs it is the local access-code account, otherwise `Guest`. Map computers to people in `people.txt` (`COMPUTER$ = Name`, git-ignored).
 - For each job the app requests `/hp/device/JobLogReportDetails/Index?id=<job-id>` directly and extracts the printer's file type, explicit page/sheet counts, and other relevant fields from paired table cells. Jobs without an extracted file type are retried up to three times. It does not infer a paper count when HP does not report one. The first list page is saved as `last_joblog.html`.
@@ -121,11 +121,11 @@ The script installs the Print Server feature, creates/updates the queue and shar
 
 ### 4. Configure and start background monitoring
 
-Run `start_windows_server.ps1`; it does not ask for the printer password in PowerShell. Open the dashboard and enter only the printer password on its login page. The printer URL and Job Log address are preconfigured in the app. The password stays in memory and must be entered again after restarting the app.
+Run `start_windows_server.ps1`; it does not ask for printer details in PowerShell. Open the dashboard and enter the printer IP and password on its login page. The app builds its Job Log and Color Usage URLs from that IP. The password stays in memory and must be entered again after restarting the app.
 
 For a one-click install, extract the complete project folder and run `install_windows_autostart.bat`. Approve the Windows UAC prompt; the installer copies the app to `%ProgramData%\TrackPrinter` and registers a Scheduled Task that starts it at boot. Python 3 must already be installed. This installs the dashboard and log poller only; it does not configure printer sharing or install the HP driver.
 
-The startup task stores the printer URL but never the printer password. After each reboot, open the dashboard and sign in from the page to begin collecting logs; sign in again after any app restart. For an existing installation, `configure_windows_autostart.ps1` can still be run as Administrator to update or recreate the startup task.
+The startup task stores the default printer URL but never the printer password. After each reboot, open the dashboard and enter the printer IP and password to begin collecting logs; sign in again after any app restart. For an existing installation, `configure_windows_autostart.ps1` can still be run as Administrator to update or recreate the startup task.
 
 The app runs in the foreground and polls only while its process is running. Keep the PowerShell window open for continuous collection. To start it, run:
 
@@ -174,7 +174,7 @@ Then print a small test document from a client and verify:
 
 - **Queue creation says the driver is missing:** install the signed HP driver, copy the exact name from `Get-PrinterDriver`, and rerun setup with `-DriverName`. If needed, pass its INF path with `-DriverInf`.
 - **Client cannot find/connect to the share:** confirm the client can resolve/reach the server, use `\\SERVER-NAME\Delton-M680` in the Add Printer wizard, and check Windows Firewall/domain Point and Print policy.
-- **Job prints but no job appears in the dashboard:** confirm the job appears on the printer's Job Log page, sign in with the printer password, and read the status message at the top. The dashboard only tracks metadata supplied by the printer.
+- **Job prints but no job appears in the dashboard:** confirm the job appears on the printer's Job Log page, sign in with the printer IP and password, and read the status message at the top. The dashboard only tracks metadata supplied by the printer.
 - **Polling stops after closing PowerShell:** restart `start_windows_server.ps1`, reconnect from the dashboard, and keep the process running.
 
 ## Development and validation

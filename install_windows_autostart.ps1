@@ -100,5 +100,5 @@ Write-Host "Track Printer is installed and configured to start when Windows boot
 Write-Host "Dashboard: http://127.0.0.1:8080"
 Write-Host "Application files: $InstallDirectory"
 Write-Host "Task log: $(Join-Path $InstallDirectory 'hp-poller.log')"
-Write-Host "The printer password is not saved. Sign in on the dashboard after each reboot to start collecting logs."
+Write-Host "The printer IP and password are not saved. Enter them on the dashboard after each reboot to start collecting logs."
 Write-Host "This installer does not configure Windows printer sharing or install a printer driver."
