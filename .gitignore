@@ -18,3 +18,5 @@ background.log
 people.txt
 last_joblog.html
 last_detail.html
+autostart-secrets.json
+hp-poller.log

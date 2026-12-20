@@ -828,38 +828,44 @@ def table(head, rows):
     return "<table><tr>" + cells(head, "th") + "</tr>" + "".join(f"<tr>{cells(r, 'td')}</tr>" for r in rows) + "</table>"
 
 CSS = """
-*{box-sizing:border-box}body{margin:0;font-family:'Segoe UI',Cairo,'Noto Sans Arabic',sans-serif;background:#eef2f7;color:#182139}
-header{position:sticky;top:0;z-index:10;background:linear-gradient(120deg,#101934,#314986);color:#fff;padding:7px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:2px solid #d5ad56;box-shadow:0 3px 12px #10193420}
-.brand{display:flex;align-items:center;gap:10px}.brand img{width:144px;height:48px;object-fit:contain;background:#fff;border-radius:8px;padding:4px 8px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:'Segoe UI',Cairo,'Noto Sans Arabic',sans-serif;background:radial-gradient(ellipse at 92% 0%,#dfe8fb 0,transparent 34%),radial-gradient(ellipse at 0% 40%,#f8f2e3 0,transparent 30%),#eef2f7;color:#182139}
+header{position:sticky;top:0;z-index:10;background:linear-gradient(120deg,#101934,#314986);color:#fff;padding:7px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:2px solid #d5ad56;box-shadow:0 3px 12px #10193420;animation:header-enter .45s ease-out both}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:144px;height:48px;object-fit:contain;filter:drop-shadow(0 0 1px #ffffffb3)}
 .brand span{font-size:18px;font-weight:700}.ver{opacity:.65;font-size:11px;direction:ltr}h2{font-size:16px;margin:0;padding:14px 16px}
-main{max-width:1280px;margin:auto;padding:20px}
+main{max-width:1280px;margin:auto;padding:20px;animation:content-enter .5s .04s ease-out both}
 .pill{background:#ffffff18;border:1px solid #ffffff26;border-radius:20px;padding:7px 13px;font-size:13px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#42df91;margin-left:8px;animation:p 1.5s infinite}
 .off .dot{background:#ff6868;animation:none}@keyframes p{50%{opacity:.3}}
 .bar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:16px;padding:13px;background:#fff;border:1px solid #e3e8f0;border-radius:14px;box-shadow:0 3px 14px #1821390c}
-input[type=search],input[type=text],input[type=date]{padding:10px 14px;border:1px solid #d3dae7;border-radius:10px;font:inherit;background:#fff}
-input[type=password]{padding:10px 14px;border:1px solid #d3dae7;border-radius:10px;font:inherit;background:#fff}
+input[type=search],input[type=text],input[type=date]{padding:10px 14px;border:1px solid #d3dae7;border-radius:10px;font:inherit;background:#fff;transition:border-color .2s,box-shadow .2s}
+input[type=password]{padding:10px 14px;border:1px solid #d3dae7;border-radius:10px;font:inherit;background:#fff;transition:border-color .2s,box-shadow .2s}
+input:focus-visible,select:focus-visible,.btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #d5ad5680;outline-offset:2px}
+input:focus,select:focus{border-color:#647bb4;box-shadow:0 0 0 3px #31498616;outline:0}
+input:focus-visible,select:focus-visible{outline:3px solid #d5ad5680;outline-offset:2px}
 input[type=search],input[type=text]{flex:1;min-width:200px}
 select.filter{padding:10px 14px;border:1px solid #d3dae7;background:#fff;border-radius:10px;font:inherit;color:#36415a}
 .date-filter{display:flex;align-items:center;gap:6px;white-space:nowrap;color:#69738a;font-size:14px}
-.btn{border:1px solid #d3dae7;background:#fff;color:#182139;border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer;transition:.15s}
-.btn:hover{transform:translateY(-1px);border-color:#9ba8c2;box-shadow:0 4px 12px #18213912}.btn.on{background:#314986;border-color:#314986;color:#fff}
+.btn{border:1px solid #d3dae7;background:#fff;color:#182139;border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer;transition:transform .18s ease,border-color .18s,box-shadow .18s,background .18s}
+.btn:hover{transform:translateY(-2px);border-color:#9ba8c2;box-shadow:0 5px 14px #18213916}.btn:active{transform:translateY(0) scale(.98)}.btn:disabled{opacity:.68;cursor:wait;transform:none}.btn.on{background:#314986;border-color:#314986;color:#fff}
 .btn.search{background:#d5ad56;border-color:#c49b43;color:#17233d;font-weight:700}
 .page-nav{display:flex;align-items:center;gap:8px}.page-nav .btn{color:#fff;background:#ffffff18;border-color:#ffffff30}
 .logout{border:0;background:transparent;color:#fff;font:inherit;cursor:pointer;text-decoration:underline}
 .login-wrap{min-height:calc(100vh - 78px);display:grid;place-items:center}
-.login-card{width:min(440px,100%);padding:30px;background:#fff;border:1px solid #e3e8f0;border-radius:18px;box-shadow:0 12px 38px #18213916}
+.login-card{width:min(440px,100%);padding:30px;background:#ffffffed;border:1px solid #e3e8f0;border-radius:18px;box-shadow:0 12px 38px #18213916;backdrop-filter:blur(12px);animation:card-enter .55s .08s cubic-bezier(.2,.8,.2,1) both}
 .login-card h1{font-size:21px;margin:0 0 8px}.login-card p{color:#69738a;margin:0 0 22px}
 .login-card form{display:grid;gap:12px}.login-card input[type=password]{width:100%;direction:ltr}
 .login-error{padding:10px 12px;border-radius:10px;background:#fde3e3;color:#a32020;margin-bottom:14px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.card,.box{background:#fff;border-radius:14px;box-shadow:0 3px 14px #18213910;border:1px solid #edf0f5}
-.card{padding:14px 16px}.card b{display:block;font-size:28px}.card span{color:#727b91;font-size:13px}
+#live.has-hydrated .card,#live.has-hydrated .box{animation:none}
+.card,.box{background:#ffffffed;border-radius:14px;box-shadow:0 3px 14px #18213910;border:1px solid #edf0f5;backdrop-filter:blur(8px)}
+.card{padding:14px 16px;animation:card-enter .45s both;transition:transform .2s ease,box-shadow .2s ease}.card:hover{transform:translateY(-3px);box-shadow:0 9px 22px #18213916}.card:nth-child(2){animation-delay:.04s}.card:nth-child(3){animation-delay:.08s}.card:nth-child(4){animation-delay:.12s}.card:nth-child(5){animation-delay:.16s}.card:nth-child(6){animation-delay:.2s}
+.card b{display:block;font-size:28px}.card span{color:#727b91;font-size:13px}
 .color-settings{max-width:820px;margin:12px auto;padding:0 20px 20px}
 .settings-intro{color:#69738a;margin:0 16px 16px}
 .setting-options{display:grid;gap:10px;margin:0 16px 16px}
-.setting-option{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #e3e8f0;border-radius:12px;cursor:pointer}
-.setting-option.selected{border-color:#314986;background:#f4f6fc}
+.setting-option{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #e3e8f0;border-radius:12px;cursor:pointer;transition:transform .18s,border-color .18s,background .18s,box-shadow .18s;animation:content-enter .4s both}
+.setting-option:nth-child(2){animation-delay:.06s}.setting-option:nth-child(3){animation-delay:.12s}.setting-option:hover{transform:translateX(-3px);border-color:#9ba8c2;box-shadow:0 5px 14px #1821390c}
+.setting-option.selected{border-color:#314986;background:#f4f6fc;box-shadow:inset -3px 0 #314986}
 .setting-option input{margin-top:5px;accent-color:#314986}
 .setting-option strong,.setting-option small{display:block}.setting-option small{color:#69738a;margin-top:4px}
 .settings-warning,.current-setting{margin:12px 16px;color:#69738a}
@@ -867,10 +873,10 @@ select.filter{padding:10px 14px;border:1px solid #d3dae7;background:#fff;border-
 .notice.success{background:#e2f4e9;color:#17693a}.notice.error{background:#fde3e3;color:#a32020}
 .color-settings form{padding:0 16px}.color-settings form .btn{margin-top:4px}
 .back{display:inline-block}
-.box{margin-bottom:16px;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+.box{margin-bottom:16px;overflow-x:auto;animation:content-enter .5s .08s ease-out both}table{width:100%;border-collapse:collapse;font-size:14px}
 th{color:#69738a;font-weight:600;background:#f7f9fc;white-space:nowrap}th,td{padding:11px 16px;text-align:right;border-top:1px solid #edf0f5}
 tr.day-heading th{background:#e8edf7;color:#314986;font-weight:700}
-tbody tr{transition:.12s}tbody tr:hover{background:#f7f9ff}.user,.doc{unicode-bidi:plaintext;word-break:break-word}
+tbody tr{transition:background .16s}tbody tr:hover{background:#f7f9ff}.user,.doc{unicode-bidi:plaintext;word-break:break-word}
 .k{padding:2px 9px;border-radius:12px;background:#eef3ff;color:#314986;font-size:12px;white-space:nowrap}
 details summary{cursor:pointer;color:#314986}.detail{max-width:420px;white-space:normal;font-size:12px;color:#55607a;unicode-bidi:plaintext;padding-top:6px}
 select{border:0;border-radius:20px;padding:5px 12px;font:inherit;font-size:13px}
@@ -880,29 +886,102 @@ select{border:0;border-radius:20px;padding:5px 12px;font:inherit;font-size:13px}
 .ft-pdf{background:#fde3e3;color:#a32020}.ft-excel{background:#dff3e5;color:#17693a}
 .ft-word{background:#e5edff;color:#2857a4}.ft-other,.ft-unknown{background:#edf0f5;color:#596579}
 .l0{background:#dff3e5;color:#17693a}.l1{background:#fde3e3;color:#a32020}.l2{background:#fff0cc;color:#8a6100}
-@media(max-width:700px){main{padding:12px}header{padding:6px 12px}.brand{gap:7px}.brand img{width:112px;height:40px;padding:3px 6px}.brand span{font-size:16px}.pill{padding:5px 9px}.bar input[type=search]{flex-basis:100%}th,td{padding:9px 10px}}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes header-enter{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes content-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes card-enter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.page-loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:14px;background:#f4f6faed;backdrop-filter:blur(7px);color:#314986;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s}
+html.js body.is-loading .page-loader{opacity:1;visibility:visible}
+.loader-spinner,.button-spinner,.mini-spinner{display:inline-block;border:3px solid #31498626;border-top-color:#314986;border-radius:50%;animation:spin .8s linear infinite}
+.loader-spinner{width:46px;height:46px}.loader-label{font-size:14px;font-weight:700}
+.component-loader{width:max-content;max-width:100%;margin:0 auto 12px;padding:8px 13px;border-radius:99px;background:#fff;border:1px solid #e3e8f0;color:#465879;font-size:13px;box-shadow:0 3px 12px #1821390c;animation:content-enter .2s ease-out}
+.component-loader[hidden]{display:none}.mini-spinner{width:15px;height:15px;vertical-align:-3px;margin-left:7px;border-width:2px}
+.button-spinner{display:none;width:14px;height:14px;vertical-align:-2px;margin-right:7px;border-width:2px;border-top-color:currentColor}
+.is-loading .button-spinner{display:inline-block}
+#live{transition:opacity .2s ease}#live.is-updating{opacity:.58;pointer-events:none}
+@media(max-width:700px){main{padding:12px}header{padding:6px 12px}.brand{gap:7px}.brand img{width:112px;height:40px}.brand span{font-size:16px}.pill{padding:5px 9px}.bar input[type=search]{flex-basis:100%}th,td{padding:9px 10px}.login-card{padding:24px 20px}.color-settings{padding:0 12px 16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+"""
+
+PAGE_LOADER = '<div class="page-loader" id="page-loader" role="status" aria-live="polite"><span class="loader-spinner" aria-hidden="true"></span><span class="loader-label" id="loader-label">جارٍ تحميل الصفحة...</span></div>'
+
+PAGE_LOADING_JS = """
+function showPageLoader(label){
+  if(label)document.getElementById('loader-label').textContent=label;
+  document.body.classList.add('is-loading');
+}
+function hidePageLoader(){document.body.classList.remove('is-loading')}
+window.addEventListener('load',()=>{
+  setTimeout(hidePageLoader,180);
+  setTimeout(()=>document.getElementById('live')?.classList.add('has-hydrated'),650);
+});
+window.addEventListener('pageshow',hidePageLoader);
+document.addEventListener('submit',event=>{
+  const form=event.target.closest('form[data-loading-text]');
+  if(!form||form.dataset.submitting==='true')return;
+  form.dataset.submitting='true';
+  form.setAttribute('aria-busy','true');
+  form.classList.add('is-loading');
+  const button=form.querySelector('button[type="submit"],button:not([type])');
+  if(button)button.disabled=true;
+  showPageLoader(form.dataset.loadingText);
+});
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a[href]');
+  if(!link||link.target||link.hasAttribute('download')||event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const destination=new URL(link.href,location.href);
+  if(destination.origin===location.origin)showPageLoader('جارٍ فتح الصفحة...');
+});
 """
 
 JS = """
 const $=id=>document.getElementById(id);
+function componentBusy(busy){
+  const live=$('live'),loader=$('component-loader');
+  if(live)live.classList.toggle('is-updating',busy);
+  if(loader)loader.hidden=!busy;
+}
 async function refresh(){
   if(document.activeElement.tagName=='SELECT'||document.querySelector('details[open]'))return;
   try{
     const r=await fetch(location.href,{cache:'no-store'});
+    if(!r.ok)throw new Error(`HTTP ${r.status}`);
     const d=new DOMParser().parseFromString(await r.text(),'text/html');
     $('live').innerHTML=d.getElementById('live').innerHTML;
     $('state').textContent=d.getElementById('state').textContent;
     $('conn').className='pill';
-  }catch(e){$('conn').className='pill off';$('state').textContent='البرنامج واقف'}
+  }catch(e){$('conn').className='pill off';$('state').textContent='تعذر تحديث البيانات'}
 }
 setInterval(refresh,3000);
 async function setLabel(id,label){
-  await fetch('/mark',{method:'POST',body:new URLSearchParams({id,label})});
-  document.activeElement.blur();refresh();
+  componentBusy(true);
+  try{
+    const r=await fetch('/mark',{method:'POST',body:new URLSearchParams({id,label})});
+    if(!r.ok)throw new Error(`HTTP ${r.status}`);
+    document.activeElement.blur();
+    await refresh();
+  }catch(e){alert(`تعذر حفظ التصنيف: ${e.message}`)}
+  finally{componentBusy(false)}
 }
 $('f').onchange=async()=>{
-  const r=await fetch('/import',{method:'POST',body:await $('f').files[0].text()});
-  alert(await r.text());refresh();
+  const file=$('f').files[0];
+  if(!file)return;
+  const control=$('import-control');
+  control.classList.add('is-loading');
+  control.setAttribute('aria-busy','true');
+  componentBusy(true);
+  try{
+    const r=await fetch('/import',{method:'POST',body:await file.text()});
+    const message=await r.text();
+    if(!r.ok)throw new Error(message||`HTTP ${r.status}`);
+    alert(message);
+    await refresh();
+  }catch(e){alert(`تعذر استيراد السجل: ${e.message}`)}
+  finally{
+    control.classList.remove('is-loading');
+    control.removeAttribute('aria-busy');
+    $('f').value='';
+    componentBusy(false);
+  }
 };
 """
 
@@ -972,13 +1051,14 @@ def login_page(error=""):
     return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>تسجيل الدخول | Delton</title>
 <link rel="icon" type="image/png" href="/assets/delton-logo.png">
-<style>{CSS}.login-brand{{display:flex;justify-content:center;margin:0 auto 22px}}.login-brand img{{width:180px;height:60px;object-fit:contain;background:#fff;border-radius:10px;padding:5px}}</style></head>
-<body><header><div class="brand"><img src="/assets/delton-logo.png" alt="Delton"><span>سجل الطباعة</span></div></header>
+<script>document.documentElement.classList.add('js')</script>
+<style>{CSS}.login-brand{{display:flex;justify-content:center;margin:0 auto 22px}}.login-brand img{{width:180px;height:60px;object-fit:contain}}</style></head>
+<body class="is-loading">{PAGE_LOADER}<header><div class="brand"><img src="/assets/delton-logo.png" alt="Delton"><span>سجل الطباعة</span></div></header>
 <main class="login-wrap"><section class="login-card"><div class="login-brand"><img src="/assets/delton-logo.png" alt="Delton"></div>
 <h1>تسجيل الدخول للطابعة</h1><p>أدخل كلمة مرور Administrator للطابعة لفتح سجل الطباعة.</p>{alert}
-<form action="/login" method="post"><label for="password">كلمة مرور الطابعة</label>
+<form action="/login" method="post" data-loading-text="جارٍ تسجيل الدخول وجلب السجل..."><label for="password">كلمة مرور الطابعة</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
-<button class="btn on" type="submit">دخول وجلب السجل</button></form></section></main></body></html>"""
+<button class="btn on" type="submit">دخول وجلب السجل</button></form></section></main><script>{PAGE_LOADING_JS}</script></body></html>"""
 
 def color_settings_page(selected=None, message="", error=""):
     alert = (
@@ -995,21 +1075,22 @@ def color_settings_page(selected=None, message="", error=""):
         f'<span><strong>{title}</strong><small>{description}</small></span></label>'
         for value, (title, description) in COLOR_SETTING_OPTIONS.items()
     )
-    logout = '<form action="/logout" method="post"><button class="logout" type="submit">تسجيل الخروج</button></form>'
+    logout = '<form action="/logout" method="post" data-loading-text="جارٍ تسجيل الخروج..."><button class="logout" type="submit">تسجيل الخروج</button></form>'
     return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Delton | إعدادات الألوان</title>
-<link rel="icon" type="image/png" href="/assets/delton-logo.png"><style>{CSS}</style></head><body>
+<link rel="icon" type="image/png" href="/assets/delton-logo.png"><script>document.documentElement.classList.add('js')</script><style>{CSS}</style></head>
+<body class="is-loading">{PAGE_LOADER}
 <header><div class="brand"><img src="/assets/delton-logo.png" alt="Delton"><span>سجل الطباعة</span><small class="ver">{VERSION}</small></div>
 <nav class="page-nav"><a class="btn" href="/">سجل الطباعة</a></nav>{logout}
 <div class="pill"><span class="dot"></span><span>{esc(status)}</span></div></header>
 <main><section class="box color-settings"><h2>Main Color Setting</h2>
 <p class="settings-intro">حدد إذا كانت الألوان متاحة دائمًا، أو معطلة، أو حسب الصلاحيات وإعدادات التطبيق.</p>
 {alert}{current}
-<form action="/color-settings" method="post" onsubmit="return confirm('سيؤثر هذا التغيير على الطباعة لكل مستخدمي الطابعة. هل تريد تطبيقه؟')">
+<form action="/color-settings" method="post" data-loading-text="جارٍ تطبيق الإعداد والتحقق منه..." onsubmit="return confirm('سيؤثر هذا التغيير على الطباعة لكل مستخدمي الطابعة. هل تريد تطبيقه؟')">
 <div class="setting-options">{choices}</div>
 <p class="settings-warning">هذا إعداد عام للطابعة، وسيؤثر على كل المستخدمين.</p>
 <button class="btn on" type="submit">تطبيق على الطابعة</button></form></section>
-<a class="btn back" href="/">العودة إلى سجل الطباعة</a></main></body></html>"""
+<a class="btn back" href="/">العودة إلى سجل الطباعة</a></main><script>{PAGE_LOADING_JS}</script></body></html>"""
 
 def page(q, date_from="", date_to="", selected_file_type=""):
     names = people()
@@ -1037,24 +1118,26 @@ def page(q, date_from="", date_to="", selected_file_type=""):
         f'<option value="{kind}"{" selected" if selected_file_type == kind else ""}>{label}</option>'
         for kind, label in FILE_TYPES.items()
     )
-    logout = '<form action="/logout" method="post"><button class="logout" type="submit">تسجيل الخروج</button></form>'
+    logout = '<form action="/logout" method="post" data-loading-text="جارٍ تسجيل الخروج..."><button class="logout" type="submit">تسجيل الخروج</button></form>'
     return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Delton | سجل الطباعة</title>
-<link rel="icon" type="image/png" href="/assets/delton-logo.png"><style>{CSS}</style></head><body>
+<link rel="icon" type="image/png" href="/assets/delton-logo.png"><script>document.documentElement.classList.add('js')</script><style>{CSS}</style></head>
+<body class="is-loading">{PAGE_LOADER}
 <header><div class="brand"><img src="/assets/delton-logo.png" alt="Delton"><span>سجل الطباعة</span><small class="ver">{VERSION}</small></div>
 <nav class="page-nav"><a class="btn" href="/color-settings">إعدادات الألوان</a></nav>{logout}
 <div class="pill" id="conn"><span class="dot"></span><span id="state">{esc(status)}</span></div></header>
-<main><form class="bar" method="get" action="/">
+<main><form class="bar" method="get" action="/" data-loading-text="جارٍ تحديث النتائج...">
 <input type="search" name="q" value="{esc(q)}" placeholder="ابحث باسم مستخدم أو جهاز أو ملف">
 <select class="filter" name="type" aria-label="نوع الملف"><option value="">كل أنواع الملفات</option>{type_options}</select>
 <label class="date-filter">من <input type="date" name="from" value="{esc(date_from)}"></label>
 <label class="date-filter">إلى <input type="date" name="to" value="{esc(date_to)}"></label>
-<button class="btn search" type="submit">بحث</button>{tabs}<a class="btn" href="{esc(query_url("/csv", q, date_from, date_to, selected_file_type))}">تحميل CSV</a>
-<label class="btn">استيراد سجل<input type="file" accept=".html,.htm" id="f" hidden></label></form>
+<button class="btn search" type="submit">بحث</button>{tabs}<a class="btn" download href="{esc(query_url("/csv", q, date_from, date_to, selected_file_type))}">تحميل CSV</a>
+<label class="btn" id="import-control"><span>استيراد سجل</span><span class="button-spinner" aria-hidden="true"></span><input type="file" accept=".html,.htm" id="f" hidden></label></form>
+<div class="component-loader" id="component-loader" role="status" aria-live="polite" hidden><span class="mini-spinner" aria-hidden="true"></span>جارٍ تحديث البيانات...</div>
 <div id="live"><div class="cards">{cards}</div>
 <div class="box"><h2>إجمالي كل مستخدم</h2><table><thead><tr>{heads}</tr></thead><tbody>{users}</tbody></table></div>
 <div class="box"><h2>نشاط الطابعة (من Job Log)</h2>{events_table(events, names)}</div>{old}</div></main>
-<script>{JS}</script></body></html>"""
+<script>{PAGE_LOADING_JS}</script><script>{JS}</script></body></html>"""
 
 def date_range(params):
     date_from = params.get("from", [""])[0]

@@ -2,6 +2,7 @@ import threading
 import unittest
 import urllib.request
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 import app
 
@@ -35,6 +36,20 @@ class DashboardAssetTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(response.headers["Content-Type"], "image/png")
             self.assertTrue(response.read().startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_pages_include_accessible_loading_states_and_motion_preferences(self):
+        with patch.object(app, "people", return_value={}), \
+                patch.object(app, "query_events", return_value=[]), \
+                patch.object(app, "query", return_value=[]):
+            dashboard = app.page("")
+        settings = app.color_settings_page(next(iter(app.COLOR_SETTING_OPTIONS)))
+        for rendered in (app.login_page(), dashboard, settings):
+            self.assertIn('id="page-loader"', rendered)
+            self.assertIn('role="status" aria-live="polite"', rendered)
+            self.assertIn("prefers-reduced-motion:reduce", rendered)
+            self.assertIn("document.addEventListener('submit'", rendered)
+        self.assertIn('id="component-loader"', dashboard)
+        self.assertIn('id="import-control"', dashboard)
 
 
 if __name__ == "__main__":

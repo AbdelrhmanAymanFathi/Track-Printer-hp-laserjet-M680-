@@ -86,7 +86,7 @@ if ($firewallRules) {
 
 $sourceDirectory = $PSScriptRoot
 New-Item -ItemType Directory -Force -Path $InstallDirectory, (Join-Path $InstallDirectory "files") | Out-Null
-foreach ($file in @("app.py", "approval_engine.py", "start_windows_server.ps1", "watch_windows_spool.ps1", "configure_windows_autostart.ps1", "run_windows_autostart.ps1", "web.config.example", ".env.example")) {
+foreach ($file in @("app.py", "approval_engine.py", "start_windows_server.ps1", "watch_windows_spool.ps1", "configure_windows_autostart.ps1", "run_windows_autostart.ps1", "install_windows_autostart.ps1", "install_windows_autostart.bat", "web.config.example", ".env.example")) {
     $source = Join-Path $sourceDirectory $file
     if (-not (Test-Path -LiteralPath $source)) {
         throw "Required application file is missing: $source"

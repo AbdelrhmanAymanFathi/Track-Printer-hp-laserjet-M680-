@@ -64,6 +64,8 @@ If a print from today is missing, first check whether it appears in the printer'
 | `setup_windows_server.ps1` | Administrator setup for the print queue, sharing, firewall, app files, and background task |
 | `start_windows_server.ps1` | Starts the background monitor if it is stopped |
 | `run_background.ps1` | Decrypts the local DPAPI configuration and runs the dashboard/log poller under SYSTEM |
+| `install_windows_autostart.bat` | One-click Windows installer that registers the dashboard to start at boot |
+| `install_windows_autostart.ps1` | Copies the app into ProgramData and configures its startup task |
 | `assets/delton-logo.png` | Company logo shown in the dashboard |
 | `tests/test_dashboard.py` | Tests dashboard routes, date filtering, daily grouping, CSV export, and logo serving |
 
@@ -121,7 +123,9 @@ The script installs the Print Server feature, creates/updates the queue and shar
 
 Run `start_windows_server.ps1`; it does not ask for the printer password in PowerShell. Open the dashboard and enter only the printer password on its login page. The printer URL and Job Log address are preconfigured in the app. The password stays in memory and must be entered again after restarting the app.
 
-For app auto-start at Windows boot, run `configure_windows_autostart.ps1` as Administrator. It stores the printer URL but not the password. After startup, open the dashboard and sign in from the page; sign in again after any app restart.
+For a one-click install, extract the complete project folder and run `install_windows_autostart.bat`. Approve the Windows UAC prompt; the installer copies the app to `%ProgramData%\TrackPrinter` and registers a Scheduled Task that starts it at boot. Python 3 must already be installed. This installs the dashboard and log poller only; it does not configure printer sharing or install the HP driver.
+
+The startup task stores the printer URL but never the printer password. After each reboot, open the dashboard and sign in from the page to begin collecting logs; sign in again after any app restart. For an existing installation, `configure_windows_autostart.ps1` can still be run as Administrator to update or recreate the startup task.
 
 The app runs in the foreground and polls only while its process is running. Keep the PowerShell window open for continuous collection. To start it, run:
 

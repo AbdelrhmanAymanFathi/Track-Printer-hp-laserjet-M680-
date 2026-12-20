@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$InstallDirectory = "$env:ProgramData\TrackPrinter",
-    [string]$PrinterLogUrl = "https://192.168.1.55/hp/device/JobLogReport/Edit?jsAnchor=JobLogReportViewSectionId"
+    [string]$PrinterLogUrl = "https://192.168.1.55/hp/device/JobLogReport/Edit?jsAnchor=JobLogReportViewSectionId",
+    [switch]$PreserveSpoolCapture
 )
 
 $ErrorActionPreference = "Stop"
@@ -69,7 +70,7 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
     -Principal $principal -Settings $settings -Force | Out-Null
 
 $spoolTask = Get-ScheduledTask -TaskName "TrackPrinter-Spool-Capture" -ErrorAction SilentlyContinue
-if ($spoolTask) {
+if ($spoolTask -and -not $PreserveSpoolCapture) {
     if ($spoolTask.State -eq "Running") {
         Stop-ScheduledTask -TaskName "TrackPrinter-Spool-Capture"
     }
