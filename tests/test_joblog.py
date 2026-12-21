@@ -495,7 +495,7 @@ class PrinterConnectionTests(unittest.TestCase):
                     f"http://127.0.0.1:{app.PORT}/",
                     headers={"Cookie": f"tp_session={token}"},
                 )
-                self.assertIn("بحث", urllib.request.urlopen(home).read().decode())
+                self.assertIn("تطبيق", urllib.request.urlopen(home).read().decode())
             finally:
                 server.shutdown()
                 server.server_close()

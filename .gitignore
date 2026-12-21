@@ -20,3 +20,8 @@ last_joblog.html
 last_detail.html
 autostart-secrets.json
 hp-poller.log
+printer_secret.json
+printer_secret.json.tmp
+app.log
+hp-poller.log
+last_detail_*.html

@@ -56,6 +56,18 @@ If a print from today is missing, first check whether it appears in the printer'
 - The Job Log Details page may supply an exact file type (for example JPEG); otherwise the app falls back to the filename extension, and shows "غير محدد" rather than guessing when neither is available.
 - The dashboard's **إعدادات الألوان** page reads the HP Restrict Color setting and can apply Enable Color, Disable Color, or custom color access. Applying this global printer setting requires confirmation and is verified against the printer afterward; the existing custom-access rules are preserved.
 
+## Scan file names (v8)
+
+The HP Job Log names every scan after its Quick Set (for example `Scan Folder`), not the saved file, and its details page has no file name. The app reads the scan destination folder written in each job's details (for example `\\Win-fabq73cs1r5\shared\Scan Folder`) and links each file to the scan job whose completion time is closest to the file's modified time. The file name then appears in the "الملف / المهمة" column, search, and CSV.
+
+- The Windows account running `app.py` must be able to read the scan folder.
+- `TRACKPRINTER_SCAN_DIR` overrides the folder (several folders separated by `;`), e.g. a local path when the app runs on the file server.
+- `TRACKPRINTER_SCAN_SLACK` (seconds, default 30) allows for clock difference between the printer and the server.
+- A watcher thread checks the scan folder every `TRACKPRINTER_SCAN_EVERY` seconds (default 2) and records every new file in the `scan_files` table of `jobs.db` (name, modified time, size). Matching uses that table, so a file that is cut, moved or deleted from the folder keeps its name on the scan job; job details then say the file was moved or deleted and when. An unreachable folder never marks files as deleted.
+- If the printer ever reports a `File Name` field in job details, that value is used directly.
+
+Real-time: the printer is polled every `EVERY` seconds (default 5). The dashboard checks `/stamp` every 2 seconds and re-renders only when the data changed.
+
 ## Files and responsibilities
 
 | File | Purpose |
